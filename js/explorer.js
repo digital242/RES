@@ -1,6 +1,7 @@
 // 3D explorer: whole house -> open floor -> walk through a room.
 import * as THREE from 'three';
-import { createVilla, groundAt, ROOMS, STYLES, F1, F2, ROOF } from './villa.js';
+import { createVilla, light, STYLES } from './villa.js';
+import { groundAt, ROOMS, CLEAR, F1, F2, ROOF } from './plan.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -13,27 +14,27 @@ const FLOORS = {
 };
 const size = ([a, b, c, d]) => `about ${(c - a).toFixed(1)} × ${(d - b).toFixed(1)} m`;
 
-/* ---------- time of day: [hour, sky top, horizon, sun colour, sun, sky light, reflections, lamps, exposure] ---------- */
+/* ---------- time of day: [hour, sky top, horizon, sun colour, sun, skylight colour, skylight, lamps, exposure outside, inside] ---------- */
 const DAY = [
-  [6, '#4a6ba2', '#f6bd96', '#ffb27a', 1.2, 1, .55, .8, 1],
-  [8, '#4d92d6', '#d3e8f7', '#ffe6c6', 2.3, 1.5, .8, .3, 1],
-  [12, '#4690da', '#dcedf9', '#fff4e2', 2.5, 1.6, .85, .2, 1],
-  [16, '#4c8ccc', '#e4ebee', '#ffe2ba', 2.4, 1.5, .8, .3, 1],
-  [18, '#46629c', '#f7b27c', '#ffa566', 1.9, 1.05, .6, .8, 1],
-  [19, '#34508c', '#e6a894', '#ffa27e', .9, .85, .5, 1, 1.05],
-  [20, '#152450', '#4a5a90', '#9fb2e6', .55, .6, .35, 1, 1.1],
-  [22, '#0a1433', '#223462', '#9fb2e6', .6, .45, .28, 1, 1.15],
+  [6, '#4a6ba2', '#f6bd96', '#ffa468', 2.2, '#ffd9c4', .5, .7, .95, 2.3],
+  [8, '#4d92d6', '#d3e8f7', '#ffe0ba', 5, '#f4f6ff', .9, .35, .68, 1.75],
+  [12, '#3f8ad8', '#d3e7f7', '#fff3e0', 6, '#ffffff', 1, .3, .62, 1.6],
+  [16, '#4685c8', '#e4ebee', '#ffdcae', 5.2, '#fff8ee', .92, .35, .66, 1.75],
+  [18, '#46629c', '#f7b27c', '#ff9a58', 3.2, '#ffdcc2', .58, .7, .85, 2.2],
+  [19, '#34508c', '#e6a894', '#ff8f68', 1.1, '#d9c4dc', .36, .95, 1.05, 2.1],
+  [20, '#152450', '#4a5a90', '#9fb2e6', .3, '#7f92d2', .15, 1, 1.35, 1.7],
+  [22, '#0a1433', '#223462', '#9fb2e6', .3, '#6379bd', .075, 1, 1.5, 1.6],
 ];
 function sample(h) {
   const i = clamp(DAY.findIndex((d) => d[0] >= h), 1, DAY.length - 1), a = DAY[i - 1], b = DAY[i], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
   const c = (k) => new THREE.Color(a[k]).lerp(new THREE.Color(b[k]), t), n = (k) => a[k] + (b[k] - a[k]) * t;
-  return { top: c(1), horizon: c(2), sunColor: c(3), sun: n(4), hemi: n(5), env: n(6), lamp: n(7), exposure: n(8) };
+  return { top: c(1), horizon: c(2), sunColor: c(3), sun: n(4), skyColor: c(5), sky: n(6), lamp: n(7), out: n(8), inside: n(9) };
 }
 const skyMaterial = () => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunColor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, night: { value: 0 } },
+  uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunColor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, gain: { value: 1 } },
   vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec3 d; uniform vec3 top, horizon, sunColor, sunDir; uniform float night;
+  fragmentShader: `varying vec3 d; uniform vec3 top, horizon, sunColor, sunDir; uniform float night, gain;
     float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
     float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
     float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<5;i++){ s += a*ns(p); p = p*2.03+7.; a *= .5; } return s; }
@@ -46,18 +47,23 @@ const skyMaterial = () => new THREE.ShaderMaterial({
       float cl = smoothstep(.5, .86, fbm(q * vec2(.75, 1.5) + 3.)) * smoothstep(.03, .3, y);
       c = mix(c, mix(vec3(1.), sunColor, .3) * mix(1., .16, night), cl * .6);
       c += step(.9986, h2(floor(v.xz / (y + .3) * 210.))) * night * smoothstep(.12, .5, y) * .8;
-      gl_FragColor = vec4(c, 1.);
+      gl_FragColor = vec4(c * gain, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
 });
 
-export async function startExplorer(root, onReady) {
+// AgX film response with the contrast and colour of an interior photograph.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  color = pow(AgXToneMapping(color), vec3(1.0 / 2.2)); color = mix(color, color * color * (3. - 2. * color), .55); color = pow(color, vec3(2.2));
+  return clamp(mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, 1.22), 0., 1.); }`);
+
+export async function startExplorer(root, onReady, onProgress) {
   const stage = root.querySelector('.x-canvas'), ui = root;
   const renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, powerPreference: 'high-performance' });
   const small = Math.min(innerWidth, innerHeight) < 620;
   let ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
-  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMapping = THREE.CustomToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -71,7 +77,7 @@ export async function startExplorer(root, onReady) {
   const pmrem = new THREE.PMREMGenerator(renderer);
 
   await new Promise((r) => setTimeout(r, 30)); // let the loading note paint
-  const villa = createVilla(), { groups, materials } = villa;
+  const villa = await createVilla(small, onProgress), { groups, materials } = villa;
   for (const g of Object.values(groups)) scene.add(g);
 
   const sun = new THREE.DirectionalLight('#fff', 3);
@@ -79,8 +85,7 @@ export async function startExplorer(root, onReady) {
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 14, bottom: -14, near: 5, far: 75 });
   sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.target.position.set(6.5, 2, 7);
   const hemi = new THREE.HemisphereLight('#fff', '#b9a88f', 1);
-  const lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffe2c4', 0, 11, 1.7));
-  scene.add(sun, sun.target, hemi, ...lamps);
+  scene.add(sun, sun.target, hemi);
 
   // floor bands and room patches used for hovering
   const bands = {}, patches = {}, glow = () => new THREE.MeshBasicMaterial({ color: '#ffc65c', transparent: true, opacity: 0, depthWrite: false });
@@ -112,34 +117,40 @@ export async function startExplorer(root, onReady) {
     sun.position.copy(sun.target.position).addScaledVector(dir, 38); sun.color.copy(s.sunColor); sun.intensity = s.sun;
     const u = sky.material.uniforms; u.top.value.copy(s.top); u.horizon.value.copy(s.horizon); u.sunColor.value.copy(s.sunColor); u.sunDir.value.copy(dir); u.night.value = night;
     scene.fog.color.copy(s.horizon);
-    const day = 1 - night;
-    hemi.color.copy(s.horizon).lerp(new THREE.Color('#fff'), .3 + .35 * day); hemi.intensity = s.hemi * (inside ? .55 + .35 * day : .85);
-    hemi.groundColor.set(inside ? '#d8c3a4' : '#a39a86');
-    envGround.material.color.set('#8f8b7d').multiplyScalar(.12 + .88 * day);
-    const old = scene.environment; const rt = pmrem.fromScene(envScene, .03); scene.environment = rt.texture; applyTime.rt?.dispose(); applyTime.rt = rt; void old;
-    scene.environmentIntensity = s.env * (inside ? .62 : .8);
-    renderer.toneMappingExposure = s.exposure * (inside ? 1.02 : .92);
-    materials.lamp.emissiveIntensity = .5 + s.lamp * 2.6; applyTime.lamp = s.lamp;
-    materials.edges.opacity = .75; materials.shadow.opacity = .5;
-    placeLamps(); renderer.shadowMap.needsUpdate = true; dirty = true;
+    const day = 1 - night, cut = mode === 'floor'; view.lamp = s.lamp;
+    light.uDay.value.copy(s.skyColor).multiplyScalar(s.sky * (cut ? 1.7 : 1)); light.uLamp.value.set('#ffd2a0').multiplyScalar(s.lamp * (cut ? 1.5 : 1));
+    hemi.color.copy(s.skyColor); hemi.intensity = s.sky * 2.6; hemi.groundColor.set('#77705c');
+    envGround.material.color.set('#6d6f55').multiplyScalar(.04 + .7 * day);
+    materials.lamp.emissiveIntensity = .6 + s.lamp * 3.4; materials.shade.emissiveIntensity = .1 + s.lamp * .75;
+    view.outside = s.out; view.inside = s.inside; view.night = night; reflect(); renderer.shadowMap.needsUpdate = true; dirty = true;
     const h = Math.floor(hour), m = Math.round((hour - h) * 60 / 15) * 15 % 60, part = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : hour < 19.5 ? 'Evening' : 'Night';
     const text = `${part} · ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
     $('#x-time-text').textContent = text; $('#x-time').setAttribute('aria-valuetext', text);
     $('#x-time').style.setProperty('--p', `${(hour - 6) / 16 * 100}%`);
   }
-  function placeLamps() {
-    const L = applyTime.lamp ?? 0, inside = mode === 'walk';
-    let list;
-    if (inside) {
-      list = ROOMS.filter((r) => r.f === (walk.y > 2.4 ? 2 : 1)).map((r) => ({ r, d: dist(r) })).sort((a, b) => a.d - b.d).slice(0, 4).map((o) => o.r);
-    } else list = floor ? ROOMS.filter((r) => r.f === floor && ['living', 'dining', 'bed-1', 'bed-2', 'family', 'study', 'bed-3', 'bed-4'].includes(r.id)).slice(0, 4)
-      : ['living', 'bed-2', 'bed-3', 'bed-4'].map((id) => ROOMS.find((r) => r.id === id));
-    lamps.forEach((l, i) => {
-      const r = list[i], [a, b, c, d] = r.rect; l.position.set((a + c) / 2, (r.f === 2 ? F2 : F1) + 2.45, (b + d) / 2);
-      l.intensity = r.id === 'balcony' ? 5 * L : (inside ? 3 + 7 * L : 36 * L);
-    });
+  // Reflections: the sky outdoors, the room itself indoors.
+  const view = { outside: 1, inside: 1, now: 0, night: 0, lamp: 0 }, SIZE = small ? 256 : 512, shiny = new Set(); let probe = null, timer = 0;
+  scene.traverse((o) => o.material?.isMeshStandardMaterial && shiny.add(o.material));
+  function capture(from, near, far, at) {
+    const rt = pmrem.fromScene(from, 0, near, far, { size: SIZE, position: at }); for (const m of shiny) m.envMap = rt.texture; probe?.dispose(); probe = rt; dirty = true;
   }
-  const dist = (r) => { const [a, b, c, d] = r.rect; return Math.hypot(Math.max(a - walk.x, 0, walk.x - c), Math.max(b - walk.z, 0, walk.z - d)); };
+  function reflect(now) {
+    clearTimeout(timer); const r = mode === 'walk' && room;
+    const go = () => {
+      light.uProbe.value.w = 0; sky.material.uniforms.gain.value = 1;
+      if (!r) { capture(envScene, .1, 50, new THREE.Vector3()); return; }
+      const [a, b, c, d] = r.rect, y = r.f === 2 ? F2 : F1, at = new THREE.Vector3((a + c) / 2, y + 1.5, (b + d) / 2), hide = [marker, ...Object.values(patches), ...Object.values(bands)].filter((o) => o.visible);
+      hide.forEach((o) => { o.visible = false; }); capture(scene, .15, 300, at); hide.forEach((o) => { o.visible = true; });
+      light.uBox0.value.set(a, y, b); light.uBox1.value.set(c, y + CLEAR[r.f], d); light.uProbe.value.set(at.x, at.y, at.z, r.id === 'balcony' ? 0 : 1);
+    };
+    if (now) go(); else timer = setTimeout(go, 90);
+  }
+  // Eyes adapt: brighter exposure indoors, darker on the balcony and in the garden.
+  function adapt(dt) {
+    const open = mode !== 'walk' || !room || room.id === 'balcony', to = mode === 'floor' ? view.outside * 1.12 + view.night * .3 : open ? view.outside : view.inside;
+    const d = to - view.now; if (Math.abs(d) > .003) { view.now += d * (1 - Math.exp(-dt * 3.5)); dirty = true; }
+    renderer.toneMappingExposure = view.now; sky.material.uniforms.gain.value = clamp(.95 / view.now, .4, 1);
+  }
 
   /* ---------- camera ---------- */
   const tall = () => camera.aspect < 1, fit = () => (tall() ? Math.max(1.05, .74 / camera.aspect) : Math.max(1, 1.5 / camera.aspect));
@@ -185,7 +196,7 @@ export async function startExplorer(root, onReady) {
     setMode('walk'); setRoom(r);
     fly(1500, async () => {
       busy = true; await fade(true);
-      liftTo.roof = liftTo.f2 = lift.roof = lift.f2 = 0; applyLift(); applyTime(); dirty = true;
+      liftTo.roof = liftTo.f2 = lift.roof = lift.f2 = 0; applyLift(); applyTime(); reflect(true); view.now = view.inside; dirty = true;
       requestAnimationFrame(() => requestAnimationFrame(() => { fade(false); busy = false; }));
     });
     hint();
@@ -196,7 +207,7 @@ export async function startExplorer(root, onReady) {
   }
   const back = () => (mode === 'walk' ? leave() : mode === 'floor' ? toHouse() : 0);
   function setRoom(r) {
-    room = r; $('#x-room-name').textContent = r ? r.name : 'Garden'; $('#x-room-size').textContent = r ? size(r.rect) : ''; $('#x-room-note').textContent = r ? r.note : 'Walk back up the steps to go inside.';
+    room = r; if (!busy) reflect(); $('#x-room-name').textContent = r ? r.name : 'Garden'; $('#x-room-size').textContent = r ? size(r.rect) : ''; $('#x-room-note').textContent = r ? r.note : 'Walk back up the steps to go inside.';
   }
   let hinted = false;
   function hint() { if (hinted) return; hinted = true; const h = $('#x-hint'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 9000); }
@@ -292,7 +303,6 @@ export async function startExplorer(root, onReady) {
   pad.addEventListener('pointermove', (e) => pad.hasPointerCapture(e.pointerId) && steer(e));
   pad.addEventListener('pointerup', drop); pad.addEventListener('pointercancel', drop);
 
-  let lampRoom = null;
   function step(dt) {
     const on = (k) => (keys.has(k) ? 1 : 0);
     walk.gyaw += (on('tl') - on('tr')) * dt * 1.9;
@@ -312,7 +322,6 @@ export async function startExplorer(root, onReady) {
     const f = walk.y > 2.4 ? 2 : 1, r = ROOMS.find((q) => q.f === f && walk.x > q.rect[0] && walk.x < q.rect[2] && walk.z > q.rect[1] && walk.z < q.rect[3]);
     const out = f === 1 && (walk.z > 12.6 || walk.x < 0 || walk.x > 13 || walk.z < 0);
     if (r && r !== room) setRoom(r); else if (!r && out && room) setRoom(null);
-    if (moved > .001) { const key = Math.round(walk.x) + '|' + Math.round(walk.z) + f; if (key !== lampRoom) { lampRoom = key; placeLamps(); } }
   }
   function swing(dt) { // front door
     const near = mode === 'walk' && walk.y < 2 && Math.hypot(walk.x - 6.6, walk.z - 10.8) < 1.25 ? 1 : 0; let c = false;
@@ -335,7 +344,7 @@ export async function startExplorer(root, onReady) {
       const a = 1 - Math.exp(-dt * 8); for (const k of ['th', 'ph', 'r']) { const d = orbit['g' + k] - orbit[k]; if (Math.abs(d) > .0002) { orbit[k] += d * a; dirty = true; } }
       orbitPose();
     }
-    swing(dt);
+    swing(dt); adapt(dt);
     if (flight) {
       const t = clamp((now - flight.t0) / flight.ms, 0, 1), k = ease(t);
       camera.position.lerpVectors(flight.p, pose.p, k); camera.quaternion.slerpQuaternions(flight.q, pose.q, k); camera.fov = flight.fov + (pose.fov - flight.fov) * k; dirty = true;
@@ -357,10 +366,10 @@ export async function startExplorer(root, onReady) {
   });
   function paint() {
     styleBtns.forEach((b, i) => b.setAttribute('aria-pressed', i === style)); $('#x-style-name').textContent = STYLES[style].name;
-    const t0 = performance.now(), go = () => { const t = calm ? 1 : clamp((performance.now() - t0) / 500, 0, 1); villa.setStyle(style, t === 1 ? 1 : .16); dirty = true; if (t < 1) requestAnimationFrame(go); }; go();
+    const t0 = performance.now(), go = () => { const t = calm ? 1 : clamp((performance.now() - t0) / 500, 0, 1); villa.setStyle(style, t === 1 ? 1 : .16); dirty = true; if (t < 1) requestAnimationFrame(go); else if (mode === 'walk') reflect(); }; go();
   }
 
-  setMode('house'); paint(); applyTime(); orbitPose(); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
+  setMode('house'); paint(); applyTime(); reflect(true); view.now = view.outside; orbitPose(); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
   await renderer.compileAsync(scene, camera).catch(() => {});
   requestAnimationFrame(frame); onReady?.();
   return { enter: (id) => enter(ROOMS.find((r) => r.id === id)), toFloor, toHouse, walk, renderer, setHour(h) { hour = h; $('#x-time').value = h; applyTime(); }, setStyle(i) { style = i; paint(); }, get busy() { return busy; }, get mode() { return mode; } };

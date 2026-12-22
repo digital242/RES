@@ -1,0 +1,1 @@
+{ "name": "villa-tools", "private": true, "type": "module", "dependencies": { "three": "0.188.0", "@gltf-transform/core": "^4", "@gltf-transform/extensions": "^4", "@gltf-transform/functions": "^4", "meshoptimizer": "^0.22.0" } }

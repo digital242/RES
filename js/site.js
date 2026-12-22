@@ -46,7 +46,7 @@ new IntersectionObserver(async ([e], o) => {
   if (!e.isIntersecting) return; o.disconnect();
   try {
     const { startExplorer } = await import('./explorer.js');
-    window.tour = await startExplorer(explore, () => note.classList.add('done'));
+    window.tour = await startExplorer(explore, () => note.classList.add('done'), (k) => { note.querySelector('p').textContent = `Building the villa… ${Math.round(k * 100)}%`; });
   } catch (err) {
     console.error(err); note.querySelector('p').textContent = 'The 3D tour needs WebGL, which this browser does not offer.';
     explore.querySelectorAll('.x-top, .x-time').forEach((n) => { n.hidden = true; n.style.display = 'none'; });
