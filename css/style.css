@@ -20,7 +20,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .nav { position: fixed; inset: 0 0 auto; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: .9rem clamp(1rem, 2.8vw, 2.5rem); color: #fff; transition: color .25s, background .25s, transform .4s var(--out); }
 .nav nav { display: flex; justify-content: flex-end; gap: 1.6rem; } .nav nav a { text-decoration: none; font-weight: 500; font-size: .95rem; padding: .6rem 0; } .nav nav a:hover { text-decoration: underline; text-underline-offset: .3em; }
 .menu-btn { justify-self: start; }
-.logo svg { width: 4.6rem; display: block; stroke-width: 2.4; } .logo text { fill: currentColor; stroke: none; font: 600 27px Inter, sans-serif; letter-spacing: -1px; }
+.logo svg { height: 3rem; aspect-ratio: 224 / 100; display: block; fill: currentColor; stroke: none; }
 .nav.solid { color: var(--ink); background: #fff; } .nav.solid .pill { background: var(--night); color: #fff; } .nav.away { transform: translateY(-110%); } .nav.away:focus-within { transform: none; }
 .menu { border: 0; margin: 0; padding: 1rem clamp(1rem, 2.8vw, 2.5rem) 2rem; width: min(27rem, 100vw); max-width: none; height: 100dvh; max-height: none; background: var(--night); color: #fff; }
 .menu::backdrop { background: rgb(15 22 32 / .5); } .menu[open] { animation: slide .35s var(--out); } @keyframes slide { from { transform: translateX(-100%); } }
@@ -92,8 +92,8 @@ kbd { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; 
 .faq summary::after { content: ''; flex: none; width: .9rem; height: .9rem; background: linear-gradient(currentColor 0 0) center / 100% 1.7px no-repeat, linear-gradient(currentColor 0 0) center / 1.7px 100% no-repeat; transition: background-size .2s; } .faq [open] summary::after { background-size: 100% 1.7px, 1.7px 0; } .faq p { padding: 0 3rem 1.3rem 1.3rem; } .split .muted { margin-top: 1.2rem; }
 
 footer { background: var(--mist); } footer > .wrap { padding-block: clamp(4rem, 7vw, 6rem) 2rem; }
-.ask { display: grid; justify-items: start; gap: 1rem; } .ask p { color: var(--soft); font-size: 1.05rem; } .ask .pill { margin-top: .6rem; min-height: 3.1rem; padding-inline: 1.6rem; }
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2rem; margin-top: clamp(3rem, 6vw, 5rem); padding-top: 2rem; border-top: 1px solid #d9dce0; } .foot nav { display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; align-content: start; } .foot nav a { text-decoration: none; padding: .5rem 0; } .foot nav a:hover { text-decoration: underline; } .foot .logo { margin-left: -.1rem; } .legal { margin-top: 2rem; font-size: .88rem; color: var(--soft); }
+.ask { display: grid; justify-items: start; gap: 1rem; } .ask p { color: var(--soft); font-size: 1.05rem; } .reach { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: .6rem; } .ask .pill { min-height: 3.1rem; padding-inline: 1.6rem; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2rem; margin-top: clamp(3rem, 6vw, 5rem); padding-top: 2rem; border-top: 1px solid #d9dce0; } .foot nav { display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; align-content: start; } .foot nav a { text-decoration: none; padding: .5rem 0; } .foot nav a:hover { text-decoration: underline; } .foot .logo { margin-bottom: .8rem; } .foot .logo svg { height: 5.5rem; } .legal { margin-top: 2rem; font-size: .88rem; color: var(--soft); }
 
 @media (max-width: 820px) {
   .nav nav a:first-child { display: none; } .split, .features, .dream { grid-template-columns: minmax(0, 1fr); }

@@ -1,4 +1,4 @@
-# RES Villa
+# OBE Studio Villa
 
 One-page site with a 3D villa tour. Plain HTML, CSS and JavaScript, no build step.
 
@@ -16,4 +16,6 @@ Run it from any web server (opening the file directly will not work, because the
 | `js/textures.js` | Drawn textures |
 | `vendor/three` | three.js 0.188 (MIT) |
 
-Before going live: replace `hello@example.com` in `index.html`, the `Res` name and logo, and confirm you hold the rights to the pictures in `assets/img`.
+The logo is `assets/logo.svg`, traced from the OBE Studio business card and also inlined in `index.html`; the contact details are in the footer there.
+
+Before going live: confirm you hold the rights to the pictures in `assets/img`.
