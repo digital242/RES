@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RES Villa: walk through it in 3D</title>
+<meta name="claude:search" content="A one-page real estate website for a two-storey modern villa. Visitors explore the house in 3D: choose a floor, lift the roof off, walk through each room, switch between three interior styles and change the time of day. Below that are facts, a photo gallery, specifications and questions. White, photographic, minimal property landing page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A six-bedroom modern villa you can walk through in your browser. Choose a floor, step into any room and see it by day or by night.">
+<meta name="theme-color" content="#2f5178">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/img/villa.webp" as="image">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <button class="pill menu-btn" id="menu-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12"/></svg>Menu</button>
+  <a class="logo" href="#top" aria-label="RES, back to top"><svg viewBox="0 0 74 40" aria-hidden="true"><text x="0" y="31">Res</text><path d="M29 11 45 2l16 9v23H29"/></svg></a>
+  <nav aria-label="Main"><a href="#contact">Contact us</a><a href="#about">About the villa</a></nav>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Menu">
+  <button class="pill" id="menu-close" type="button">Close</button>
+  <ul>
+    <li><a href="#about">About the villa</a></li>
+    <li><a href="#explore">Explore in 3D</a></li>
+    <li><a href="#details">Facts and specifications</a></li>
+    <li><a href="#gallery">Interior ideas</a></li>
+    <li><a href="#questions">Questions</a></li>
+    <li><a href="#contact">Contact us</a></li>
+  </ul>
+</dialog>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="hero-text" id="hero-text">
+      <h1>More comfortable.<br>More classy.</h1>
+      <p>A six-bedroom villa you can walk through before it is yours.</p>
+      <a class="pill" href="#explore">Explore in 3D</a>
+    </div>
+    <div class="hero-house">
+      <img class="hero-sky" src="assets/img/villa.webp" width="2944" height="2396" alt="Modern two-storey villa with white walls, dark fluted cladding, tall framed windows and a long glass balcony" fetchpriority="high">
+      <img class="hero-cut" src="assets/img/villa-cut.webp" width="2944" height="2096" alt="">
+    </div>
+  </section>
+
+  <section class="wrap split" id="about">
+    <h2>Enjoy quality life in a house made for it</h2>
+    <div>
+      <p class="lead">White walls, dark fluted panels and glass that runs from floor to ceiling. Behind them, two full floors arranged around open family spaces: cooking, dining and living below, a study, family area and long balcony above.</p>
+      <dl class="stats">
+        <div><dt>Bedrooms</dt><dd>6</dd></div>
+        <div><dt>Bathrooms</dt><dd>4</dd></div>
+        <div><dt>Floors</dt><dd>2</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="explore" id="explore" data-mode="house" aria-label="Explore the villa in 3D">
+    <canvas class="x-canvas" tabindex="-1" aria-label="3D model of the villa. Use the buttons to choose a floor and a room."></canvas>
+    <div class="x-load" id="x-load"><img src="assets/img/villa.webp" alt="" loading="lazy"><p role="status">Building the villa…</p></div>
+    <div class="x-veil" id="x-veil"></div>
+    <div class="x-labels" id="x-labels"></div>
+    <div class="x-top">
+      <button class="x-pill" id="x-back" type="button">Back</button>
+      <button class="x-pill x-prompt" id="x-prompt" type="button" disabled aria-live="polite">Choose your floor</button>
+      <div class="x-styles" id="x-styles" role="group" aria-label="Interior style"><span id="x-style-name"></span></div>
+    </div>
+    <div class="x-info" aria-live="polite"><h3 id="x-room-name"></h3><p id="x-room-size"></p><p id="x-room-note"></p></div>
+    <p class="x-hint" id="x-hint"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, drag to look, click the floor to go there</span><span class="touch">Use the pad to walk, drag to look, tap the floor to go there</span></p>
+    <div class="x-stick" id="x-stick" aria-hidden="true"><i></i></div>
+    <div class="x-chips" id="x-chips"></div>
+    <label class="x-time"><span id="x-time-text">Morning · 9:00 AM</span>
+      <span class="x-track"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"/></svg><input id="x-time" type="range" min="6" max="22" step="0.25" value="9" aria-label="Time of day"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 10A6 6 0 0 1 6 2.5 6 6 0 1 0 13.5 10Z"/></svg></span></label>
+  </section>
+
+  <section class="wrap features" id="facade">
+    <div class="look" aria-hidden="true"><img id="look" src="assets/img/villa.webp" alt="" loading="lazy"></div>
+    <ol id="features">
+      <li data-view="150,330,300"><h3>Two floors of window</h3><p>One dark frame joins the front bedrooms, upstairs and down. The glass starts near the floor and runs almost to the ceiling, so the morning reaches the back of the room.</p></li>
+      <li data-view="500,235,430"><h3>A balcony the width of the house</h3><p>It opens from the family area under a deep roof. The rail is clear glass, so nothing cuts across the view when you sit down.</p></li>
+      <li data-view="385,455,300"><h3>An entrance that is dry in the rain</h3><p>Double doors sit well back beneath the balcony, with low steps, warm lights overhead and sliding glass from the living room alongside.</p></li>
+    </ol>
+  </section>
+
+  <section class="facts" id="details">
+    <div class="wrap">
+      <h2>Facts and specifications</h2>
+      <dl class="dims">
+        <div><dt>Overall footprint</dt><dd>13.0 × 12.5 <small>m</small></dd></div>
+        <div><dt>Living room</dt><dd>7.9 × 4.1 <small>m</small></dd></div>
+        <div><dt>Family area</dt><dd>3.9 × 6.6 <small>m</small></dd></div>
+      </dl>
+      <div class="specs">
+        <div><h3>First floor</h3><ul><li>Living room with sliding glass</li><li>Dining room for eight</li><li>Kitchen with counters on three sides</li><li>Two bedrooms</li><li>Two bathrooms, one with a laundry corner</li><li>Covered front terrace</li></ul></div>
+        <div><h3>Second floor</h3><ul><li>Four bedrooms, each with a wardrobe</li><li>Two bathrooms</li><li>Family area</li><li>Open study</li><li>Balcony across the front</li></ul></div>
+        <div><h3>Outside</h3><ul><li>White rendered walls</li><li>Dark fluted panels</li><li>Dark metal window frames</li><li>Clear glass balcony rail</li><li>Flat roofs with a dark edge</li></ul></div>
+      </div>
+      <p class="note">Overall size is taken from the floor plan. Room sizes are measured from the same drawing and are approximate.</p>
+    </div>
+  </section>
+
+  <section class="wrap dream" id="gallery">
+    <div class="dream-a">
+      <h2>Find your dream home here</h2>
+      <p>Three interiors come built into the 3D tour. These pictures show where you could take them next.</p>
+      <img src="assets/img/chair.webp" width="1100" height="1278" alt="Woven lounge chair beside a cane cabinet, under a large black and white abstract painting" loading="lazy">
+    </div>
+    <div class="dream-b">
+      <img src="assets/img/sofa.webp" width="1300" height="1351" alt="Rust-coloured corner sofa in a white room with a tall window full of trees" loading="lazy">
+      <img src="assets/img/lounge.webp" width="1300" height="731" alt="Grey lounge below a folded white staircase and black shelving" loading="lazy">
+    </div>
+  </section>
+
+  <section class="strip" aria-label="Interior pictures">
+    <div class="strip-row" id="strip" tabindex="0">
+      <img src="assets/img/living.webp" width="1920" height="1097" alt="Living room lined in warm oak slats with a low table and pale sofa" loading="lazy">
+      <img src="assets/img/bathroom.webp" width="1500" height="844" alt="Stone bathroom with a freestanding bath beside a garden window" loading="lazy">
+      <img src="assets/img/bedroom.webp" width="1500" height="933" alt="Bedroom with a leather bed against a concrete wall and floor-to-ceiling glass" loading="lazy">
+    </div>
+    <div class="wrap strip-nav"><button class="round" type="button" data-move="-1" aria-label="Previous picture"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button><button class="round" type="button" data-move="1" aria-label="Next picture"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div>
+  </section>
+
+  <section class="wrap split" id="questions">
+    <div><h2>Frequently asked questions</h2><p class="muted">Something missing? Ask us directly.</p></div>
+    <div class="faq">
+      <details open><summary>How do I walk through the villa?</summary><p>Open the 3D tour, choose a floor, then a room. On a computer, use W, A, S and D or click the floor. On a phone, use the pad in the corner. You can take the stairs, step onto the balcony and leave by the front door.</p></details>
+      <details><summary>How closely does the 3D model follow the plan?</summary><p>Walls, doors, windows and stairs were modelled from the floor plan. Furniture sits where the plan shows it. Heights and finishes are based on the exterior picture and are illustrative.</p></details>
+      <details><summary>Can I change the interior?</summary><p>Yes. Inside any room, choose between warm oak, pale ash and dark walnut. Floors, walls, joinery and fabrics change together.</p></details>
+      <details><summary>Where is it, and what does it cost?</summary><p>Write to us and we will send the location, price and availability.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="ask"><h2>See it in person</h2><p>Tell us when suits you and we will arrange a visit.</p><a class="pill dark" href="mailto:hello@example.com?subject=Villa%20visit">hello@example.com</a></div>
+    <div class="foot">
+      <div><p class="logo"><svg viewBox="0 0 74 40" role="img" aria-label="RES"><text x="0" y="31">Res</text><path d="M29 11 45 2l16 9v23H29"/></svg></p><p class="muted">More comfortable.<br>More classy.</p></div>
+      <nav aria-label="Footer"><a href="#about">About the villa</a><a href="#explore">Explore in 3D</a><a href="#details">Specifications</a><a href="#gallery">Interior ideas</a><a href="#questions">Questions</a></nav>
+    </div>
+    <p class="legal">© 2026 RES. Images and 3D model are illustrative.</p>
+  </div>
+</footer>
+<script type="module" src="js/site.js"></script>
+</body>
+</html>
