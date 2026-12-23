@@ -241,8 +241,8 @@ export async function startExplorer(root, onReady, onProgress) {
   const v = new THREE.Vector3();
   function placeLabels() {
     const w = stage.clientWidth, h = stage.clientHeight;
-    const put = (el, x, y, z) => { v.set(x, y, z).project(camera); el.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px)`; };
-    if (mode === 'house') for (const f of [1, 2]) put(floorBtns[f], 13.4, (FLOORS[f].y0 + FLOORS[f].y1) / 2, 11.5);
+    const put = (el, x, y, z, max = Infinity) => { v.set(x, y, z).project(camera); el.style.transform = `translate(${Math.min((v.x + 1) / 2 * w, max).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px)`; };
+    if (mode === 'house') for (const f of [1, 2]) put(floorBtns[f], 13.4, (FLOORS[f].y0 + FLOORS[f].y1) / 2, 11.5, w - floorBtns[f].offsetWidth - 4); // keep the whole label on screen
     if (mode === 'floor') for (const r of ROOMS) if (r.f === floor) { const [a, b, c, d] = r.rect; put(labels[r.id], (a + c) / 2, (r.f === 2 ? F2 : F1) + .6, (b + d) / 2); }
   }
 
