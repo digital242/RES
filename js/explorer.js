@@ -1,6 +1,7 @@
 // 3D explorer: whole house -> open floor -> walk through a room.
 import * as THREE from 'three';
 import { createVilla, light, STYLES } from './villa.js';
+import { wantsFull } from './graphics.js';
 import { groundAt, ROOMS, CLEAR, F1, F2, ROOF } from './plan.js';
 
 const $ = (s) => document.querySelector(s);
@@ -58,6 +59,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   color = pow(AgXToneMapping(color), vec3(1.0 / 2.2)); color = mix(color, color * color * (3. - 2. * color), .55); color = pow(color, vec3(2.2));
   return clamp(mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, 1.22), 0., 1.); }`);
 
+const pause = () => new Promise((r) => setTimeout(r, 6));
 // Ask for the best 3D context first, then for plainer ones that weaker or blocked graphics cards may still give.
 function openGL(canvas) {
   const base = { alpha: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false };
@@ -71,7 +73,8 @@ export async function startExplorer(root, onReady, onProgress) {
   const stage = root.querySelector('.x-canvas'), ui = root;
   const renderer = new THREE.WebGLRenderer({ canvas: stage, context: openGL(stage) });
   const small = Math.min(innerWidth, innerHeight) < 620;
-  let ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
+  // Sharp when the picture stands still, lighter while it moves; the speed test below sets how light.
+  let best = Math.min(devicePixelRatio, small ? 1.5 : 1.75), quick = best, ratio = 1;
   renderer.toneMapping = THREE.CustomToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -88,6 +91,8 @@ export async function startExplorer(root, onReady, onProgress) {
   await new Promise((r) => setTimeout(r, 30)); // let the loading note paint
   const villa = await createVilla(small, sky.material.uniforms, onProgress), { groups, materials } = villa;
   for (const g of Object.values(groups)) scene.add(g);
+  sky.renderOrder = 2; // drawn last, only where nothing covers it
+  for (const t of villa.textures) { renderer.initTexture(t); await pause(); } // one at a time, so the page keeps scrolling
 
   const sun = new THREE.DirectionalLight('#fff', 3);
   sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
@@ -225,8 +230,10 @@ export async function startExplorer(root, onReady, onProgress) {
     const e = (v) => ease(v) * 15;
     groups.roof.position.y = e(lift.roof) + (lift.f2 ? e(lift.f2) * .6 : 0); groups.f2.position.y = e(lift.f2);
     groups.roof.visible = lift.roof < .97; groups.f2.visible = lift.f2 < .97;
-    renderer.shadowMap.needsUpdate = true;
+    shadows(lift.roof === liftTo.roof && lift.f2 === liftTo.f2);
   }
+  // Shadows are costly: while things move, every third picture is enough.
+  function shadows(last) { if (last || ++tick % 3 === 0) renderer.shadowMap.needsUpdate = true; }
 
   /* ---------- on-screen labels ---------- */
   const labels = {}, floorBtns = {}, layer = $('#x-labels'), chips = $('#x-chips');
@@ -336,12 +343,13 @@ export async function startExplorer(root, onReady, onProgress) {
   function swing(dt) { // front door
     const near = mode === 'walk' && walk.y < 2 && Math.hypot(walk.x - 6.6, walk.z - 10.8) < 1.25 ? 1 : 0; let c = false;
     for (const h of villa.leaves) { const to = near * h.userData.sign * 1.5, d = to - h.rotation.y; if (Math.abs(d) > .003) { h.rotation.y += d * (1 - Math.exp(-dt * 4)); c = true; } }
-    if (c) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+    if (c) { shadows(); dirty = true; } else if (swing.on) shadows(true); swing.on = c;
   }
 
   /* ---------- loop ---------- */
-  let visible = true, last = performance.now(), slow = 0;
+  let visible = true, last = performance.now(), slow = 0, still = 0, tick = 0;
   function resize() { const w = stage.parentElement.clientWidth, h = stage.parentElement.clientHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; dirty = true; }
+  const sharpen = (to) => { if (Math.abs(ratio - to) > .01) { ratio = to; resize(); } };
   new ResizeObserver(resize).observe(stage.parentElement); resize();
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = performance.now(); dirty = true; }).observe(root);
   function frame(now) {
@@ -350,7 +358,6 @@ export async function startExplorer(root, onReady, onProgress) {
     for (const k of ['roof', 'f2']) if (lift[k] !== liftTo[k]) { const d = dt / (calm ? .01 : 1.3); lift[k] = liftTo[k] > lift[k] ? Math.min(1, lift[k] + d) : Math.max(0, lift[k] - d); applyLift(); dirty = true; }
     if (mode === 'walk') { if (!busy) step(dt); walkPose(); }
     else {
-      if (mode === 'house' && !busy && !drag && !shown && !calm) orbit.gth = -.32 + Math.sin(now / 9000) * .1 + (orbit.gth - orbit.idle || 0), orbit.idle = -.32 + Math.sin(now / 9000) * .1;
       const a = 1 - Math.exp(-dt * 8); for (const k of ['th', 'ph', 'r']) { const d = orbit['g' + k] - orbit[k]; if (Math.abs(d) > .0002) { orbit[k] += d * a; dirty = true; } }
       orbitPose();
     }
@@ -360,10 +367,11 @@ export async function startExplorer(root, onReady, onProgress) {
       camera.position.lerpVectors(flight.p, pose.p, k); camera.quaternion.slerpQuaternions(flight.q, pose.q, k); camera.fov = flight.fov + (pose.fov - flight.fov) * k; dirty = true;
       if (t === 1) { const d = flight.done; flight = null; busy = false; d?.(); }
     } else { camera.position.copy(pose.p); camera.quaternion.copy(pose.q); camera.fov = pose.fov; }
-    if (!dirty) return; dirty = false;
+    if (!dirty) { if (ratio < best && now - still > 160) sharpen(best); else return; } else { still = now; sharpen(quick); }
+    dirty = false;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(); placeLabels(); renderer.render(scene, camera);
     // step the resolution down on slow devices
-    if (gap > 45 && gap < 400) { if (++slow > 25 && ratio > .8) { ratio = Math.max(.75, ratio * .8); slow = 0; resize(); } } else if (slow) slow--;
+    if (ratio === quick && gap > 34 && gap < 400) { if (++slow > 12 && quick > .55) { quick = Math.max(.55, quick * .85); slow = 0; } } else if (slow) slow--;
   }
 
   /* ---------- controls ---------- */
@@ -381,6 +389,12 @@ export async function startExplorer(root, onReady, onProgress) {
 
   setMode('house'); paint(); applyTime(); reflect(true); view.now = view.outside; orbitPose(); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
   await renderer.compileAsync(scene, camera).catch(() => {});
-  requestAnimationFrame(frame); onReady?.();
+  // Speed test: how long does one picture take here?
+  const gl = renderer.getContext(), one = new Uint8Array(4), time = () => { const t = performance.now(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); return performance.now() - t; };
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld(); time(); await pause(); const ms = Math.max(.5, Math.min(time(), time()));
+  if (ms > 130 && !wantsFull) throw Object.assign(new Error(`Too slow here: ${Math.round(ms)} ms a picture`), { slow: true });
+  best = clamp(Math.sqrt(110 / ms), .75, best); quick = clamp(Math.sqrt(10 / ms), .55, best); if (quick > best * .85) quick = best;
+  if (quick < best) { sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true; }
+  dirty = true; requestAnimationFrame(frame); onReady?.();
   return { enter: (id) => enter(ROOMS.find((r) => r.id === id)), toFloor, toHouse, walk, renderer, scene, camera, setHour(h) { hour = h; $('#x-time').value = h; applyTime(); }, setStyle(i) { style = i; paint(); }, get busy() { return busy; }, get mode() { return mode; } };
 }

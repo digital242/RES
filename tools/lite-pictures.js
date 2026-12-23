@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const [, , site, out, part] = process.argv, P = +part;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 960, height: 640 }, reducedMotion: 'reduce' }); p.setDefaultTimeout(120000);
-await p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return g.call(this, t, t === 'webgl2' ? { ...o, antialias: false } : o); }; });
+await p.addInitScript(() => { sessionStorage.setItem('full3d', '1'); const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return g.call(this, t, t === 'webgl2' ? { ...o, antialias: false } : o); }; });
 await p.goto(site); await p.evaluate(() => document.querySelector('#explore').scrollIntoView({ behavior: 'instant' })); await p.waitForFunction(() => window.tour);
 const { ROOMS } = await import('../js/plan.js'), idle = async () => { await p.waitForTimeout(400); await p.waitForFunction(() => !tour.busy); await p.waitForTimeout(1500); };
 const todo = (name) => !existsSync(`${out}/${name}.webp`);
@@ -23,7 +23,7 @@ await p.evaluate(() => {
   window.around = (tx, ty, tz, r, th, ph) => (c) => { c.position.set(tx + r * Math.sin(ph) * Math.sin(th), Math.max(.6, ty + r * Math.cos(ph)), tz + r * Math.sin(ph) * Math.cos(th)); c.lookAt(tx, ty, tz); };
 });
 await idle();
-for (let i = P; i < 24; i += 4) if (todo(`house-${i}`)) save(`house-${i}`, await p.evaluate((n) => { const k = sheet(1280, 800); shot(1280, 800, 36, around(6.6, 3.7, 6.6, 26, -.32 + n * Math.PI / 12, 1.4), k, 0); return k.canvas.toDataURL('image/webp', .74); }, i));
+for (let i = P; i < 72; i += 4) if (todo(`house-${i}`)) save(`house-${i}`, await p.evaluate((n) => { const k = sheet(1120, 700); shot(1120, 700, 36, around(6.6, 3.7, 6.6, 26, -.32 + n * Math.PI / 36, 1.4), k, 0); return k.canvas.toDataURL('image/webp', .68); }, i));
 if (P < 2 && todo(`floor-${P + 1}`)) {
   const f = P + 1; await p.evaluate((n) => tour.toFloor(n), f); await idle();
   const res = await p.evaluate(([n, rooms]) => {

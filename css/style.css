@@ -48,7 +48,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .x-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; outline: 0; } .x-canvas.dragging { cursor: grabbing !important; }
 [data-mode=walk] .x-canvas { touch-action: none; }
 .x-load, .x-veil { position: absolute; inset: 0; transition: opacity .7s; } .x-load { z-index: 8; background: #86a6c4; } .x-load img { width: 100%; height: 100%; object-fit: cover; filter: blur(14px); transform: scale(1.06); }
-.x-load p { position: absolute; left: 50%; top: 50%; translate: -50% -50%; background: var(--night); border-radius: 99px; padding: .8rem 1.4rem; font-weight: 500; text-align: center; } .x-load.done { opacity: 0; pointer-events: none; }
+.x-load p { position: absolute; left: 50%; top: 50%; translate: -50% -50%; background: var(--night); border-radius: 99px; padding: .8rem 1.4rem; font-weight: 500; text-align: center; } .x-load.done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s, visibility 0s .7s; }
 .x-veil { z-index: 3; background: #f4f0e9; opacity: 0; pointer-events: none; transition-duration: .25s; } .x-veil.on { opacity: 1; }
 .x-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .x-labels button { position: absolute; left: 0; top: 0; pointer-events: auto; border: 0; } .x-labels [hidden] { display: none; }
 .x-floor { width: 15rem; margin: -2.2rem 0 0 -.5rem; padding: .8rem 1rem; text-align: left; background: rgb(34 38 43 / .9); color: #fff; border-radius: var(--r); transition: background .16s, color .16s; }
@@ -73,13 +73,13 @@ kbd { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; 
 
 /* 3D without a graphics card: a house that turns, rooms as 360 degree views */
 .x-lite { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: pan-y; background: #87976a; } .x-lite:active { cursor: grabbing; } [data-mode=walk] .x-lite { touch-action: none; }
-.l-flat { position: absolute; left: 50%; top: 50%; translate: -50% -50%; } .l-flat img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.l-flat { position: absolute; left: 50%; top: 50%; translate: -50% -50%; } .l-flat canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
 .l-back { position: absolute; max-width: none; inset: -3rem; width: calc(100% + 6rem); height: calc(100% + 6rem); object-fit: cover; filter: blur(24px); pointer-events: none; }
 .l-room { position: absolute; inset: 0; width: 100%; height: 100%; }
 .x-lite [hidden] { display: none; }
 [data-lite] :is(.x-canvas, .x-time, .x-stick, .x-hint, .x-styles, .x-labels) { display: none !important; }
 [data-lite] .x-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; position: absolute; z-index: 4; left: 21rem; right: 21rem; bottom: 1.6rem; } [data-lite] .x-chips button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 0; border-radius: 99px; background: rgb(34 38 43 / .92); color: #fff; font-weight: 500; font-size: .9rem; white-space: nowrap; } [data-lite] .x-chips button:hover { background: var(--lit); color: var(--ink); }
-.l-help { position: absolute; z-index: 5; right: clamp(1rem, 2.8vw, 2.5rem); top: 1.5rem; width: max-content; max-width: 19rem; background: rgb(34 38 43 / .95); border-radius: 1.4rem; font-size: .9rem; } .l-help summary { min-height: 2.75rem; display: flex; align-items: center; padding: .3rem 1.2rem; font-weight: 550; cursor: pointer; list-style: none; } .l-help summary::-webkit-details-marker { display: none; } .l-help ol { list-style: decimal; margin: 0; padding: 0 1.2rem 1rem 2.4rem; display: grid; gap: .4rem; color: #dfe3e7; }
+.l-help { position: absolute; z-index: 5; right: clamp(1rem, 2.8vw, 2.5rem); top: 1.5rem; width: max-content; max-width: 19rem; background: rgb(34 38 43 / .95); border-radius: 1.4rem; font-size: .9rem; } .l-help summary { min-height: 2.75rem; display: flex; align-items: center; padding: .3rem 1.2rem; font-weight: 550; cursor: pointer; list-style: none; } .l-help summary::-webkit-details-marker { display: none; } .l-help p { padding: 0 1.2rem .7rem; } .l-help button { margin: 0 1.2rem 1rem; min-height: 2.6rem; padding: .3rem 1rem; border: 0; border-radius: 99px; background: #fff; color: var(--ink); font-weight: 550; } .l-help ol { list-style: decimal; margin: 0; padding: 0 1.2rem 1rem 2.4rem; display: grid; gap: .4rem; color: #dfe3e7; }
 @media (min-width: 901px) { [data-lite][data-mode=floor] .x-chips { display: none; } }
 @media (max-width: 900px) { [data-lite] .x-chips { left: 0; right: 0; padding-inline: 1rem; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } [data-lite] .x-info { bottom: 5.4rem; } .l-help { top: 4.9rem; } }
 

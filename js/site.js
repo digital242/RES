@@ -1,8 +1,9 @@
+import { graphics, wantsFull } from './graphics.js';
 const $ = (s) => document.querySelector(s), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* header: clear over the hero, white below it, hidden while the 3D tour fills the screen */
 const nav = $('#nav'), hero = $('.hero'), text = $('#hero-text'), explore = $('#explore');
-let queued = false, lastY = scrollY;
+let plain = calm, queued = false, lastY = scrollY;
 function onScroll() {
   queued = false;
   const y = scrollY, e = explore.getBoundingClientRect();
@@ -10,10 +11,12 @@ function onScroll() {
   const inTour = e.top < innerHeight * .3 && e.bottom > innerHeight * .5;
   nav.classList.toggle('away', inTour || (y > 90 && y >= lastY));
   lastY = y;
-  if (!calm && y < hero.offsetHeight) text.style.transform = `translateY(${y * .55}px)`;
+  if (!plain && y < hero.offsetHeight) text.style.transform = `translateY(${y * .55}px)`;
 }
 addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
+// Without a graphics card, moving the headline while scrolling is what makes a page feel heavy
+(window.requestIdleCallback || setTimeout)(() => { if (graphics() !== 'card') { plain = true; text.style.transform = ''; } });
 
 /* menu */
 const menu = $('#menu'), openBtn = $('#menu-open'), shut = () => menu.close();
@@ -45,12 +48,13 @@ const note = $('#x-load');
 new IntersectionObserver(async ([e], o) => {
   if (!e.isIntersecting) return; o.disconnect();
   try {
+    if (graphics() !== 'card' && !wantsFull) throw { kind: graphics() };
     const { startExplorer } = await import('./explorer.js');
     window.tour = await startExplorer(explore, () => note.classList.add('done'), (k) => { note.querySelector('p').textContent = `Building the villa… ${Math.round(k * 100)}%`; });
   } catch (err) {
     // No WebGL (or the model failed): show the 3D pictures, which every browser can turn
-    console.warn(err);
+    if (!err.kind) console.warn(err);
     const { startLite } = await import('./lite.js');
-    window.tour = startLite(explore, err.noWebGL); note.classList.add('done');
+    window.tour = startLite(explore, err.kind || (err.noWebGL ? 'none' : err.slow ? 'software' : '')); note.classList.add('done');
   }
 }, { rootMargin: '120% 0px' }).observe(explore);

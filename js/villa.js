@@ -65,7 +65,15 @@ function patch(m, kind, maps) {
 async function loadAll(small, onProgress) {
   let done = 0, total = 0; const tick = (p) => { total++; return p.then((v) => { onProgress(++done / total); return v; }); };
   const loader = new THREE.TextureLoader(), tex = {};
-  const get = (name, key, set) => tick(source(`${name}.webp`).then((u) => loader.loadAsync(u)).then((t) => { set(t); tex[key || name] = t; }));
+  // Pictures are unpacked away from the main thread, so the page does not stutter while they arrive.
+  const picture = async (name, flip) => {
+    const url = await source(name);
+    try {
+      const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+      const t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.needsUpdate = true; return t;
+    } catch { const t = await loader.loadAsync(url); t.flipY = flip; return t; }
+  };
+  const get = (name, key, set) => tick(picture(`${name}.webp`, !/^(low|high|lawn)_/.test(name)).then((t) => { set(t); tex[key || name] = t; }));
   const tile = (name, metres, colour) => get(name, name, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; });
   const SIZE = { floor: 2, wood: 1.2, fabric: .3, rug: .6, stone: 2.4, tiles: 1.8, brick: 1.2, grass: 3, plaster: 1.5, render: 1.5 }, jobs = [];
   for (const n of ['floor', 'wood', 'fabric', 'rug', 'stone', 'tiles', 'brick', 'grass']) jobs.push(tile(n, SIZE[n], true));
@@ -73,8 +81,8 @@ async function loadAll(small, onProgress) {
   for (const n of ['floor', 'wood', 'stone', 'tiles']) jobs.push(tile(`${n}_r`, SIZE[n]));
   const size = small ? '_s' : '';
   for (const a of ['low', 'high', 'lawn']) {
-    jobs.push(get(`${a}_day${a === 'lawn' ? '' : size}`, `${a}_day`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.channel = a === 'lawn' ? 0 : 1; }));
-    jobs.push(get(`${a}_lamp${a === 'lawn' ? '' : size}`, `${a}_lamp`, (t) => { t.format = THREE.RedFormat; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; }));
+    jobs.push(get(`${a}_day${a === 'lawn' ? '' : size}`, `${a}_day`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.channel = a === 'lawn' ? 0 : 1; }));
+    jobs.push(get(`${a}_lamp${a === 'lawn' ? '' : size}`, `${a}_lamp`, (t) => { t.format = THREE.RedFormat; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; }));
   }
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let model;
   jobs.push(tick((OFFLINE ? script('villa.glb').then((d) => gltf.parseAsync(Uint8Array.from(atob(d), (x) => x.charCodeAt(0)).buffer, '')) : gltf.loadAsync(`${DIR}villa.glb`)).then((g) => { model = g.scene; })));
@@ -115,7 +123,7 @@ export async function createVilla(small, sky, onProgress = () => {}) {
   light.uLawnDay.value = tex.lawn_day; light.uLawnLamp.value = tex.lawn_lamp;
   const lawn = new THREE.Mesh(new THREE.PlaneGeometry(28, 33.2).rotateX(-Math.PI / 2).translate(.5, 0, 3.5), patch(new THREE.MeshStandardMaterial({ map: tex.grass, normalMap: tex.grass_n, normalScale: new THREE.Vector2(.8, .8), roughness: .95, envMapIntensity: .25 }), 'lawn'));
   const uv = lawn.geometry.attributes.uv, ps = lawn.geometry.attributes.position; lawn.position.set(6.5, 0, 6); for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getZ(i));
-  lawn.receiveShadow = true; const land = createSurroundings(small, sky, tex.grass); groups.site.add(lawn, createGarden(), land.group);
+  lawn.receiveShadow = true; const land = createSurroundings(small, sky, tex.grass); land.group.traverse((o) => { o.renderOrder = 1; }); groups.site.add(lawn, createGarden(), land.group);
   // front door leaves, which open when you come close
   const leaves = [[5.62, 1], [7.58, -1]].map(([x, s]) => {
     const hinge = new THREE.Group(), w = .975; hinge.position.set(x, F1, 10.84);
@@ -127,5 +135,5 @@ export async function createVilla(small, sky, onProgress = () => {}) {
   });
   const setStyle = (i, k = 1) => { for (const [n, c] of Object.entries(STYLES[i])) if (n !== 'name') M[n].color.lerp(new THREE.Color(c), k); };
   setStyle(0);
-  return { groups, land, materials: M, colliders: COLLIDERS, leaves, setStyle };
+  return { groups, land, materials: M, colliders: COLLIDERS, leaves, setStyle, textures: Object.values(tex) };
 }

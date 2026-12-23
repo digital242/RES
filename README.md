@@ -4,7 +4,7 @@ One-page site with a 3D villa tour. Plain HTML, CSS and JavaScript, no build ste
 
 **Look at it on your computer:** unzip the folder first, then double-click `index.html`. It opens in Google Chrome or another up-to-date browser and needs no internet. Keep all the files together.
 
-**If the browser has no WebGL** (graphics acceleration off, or a very old graphics card), the tour still opens in 3D in a simpler form: the house turns, and every room can be looked around in 360 degrees. Free walking, interior styles and time of day need WebGL. In Chrome: Settings, System, turn on "Use graphics acceleration when available", Relaunch. The pictures in `assets/lite` are drawn by `tools/lite-pictures.js`; draw them again after changing the villa.
+**If the browser does not use the graphics card** (graphics acceleration off, no WebGL, or a card that is too slow), the tour still opens in 3D in a simpler form: the house turns, and every room can be looked around in 360 degrees. Free walking, interior styles and time of day need WebGL. In Chrome: Settings, System, turn on "Use graphics acceleration when available", Relaunch. The pictures in `assets/lite` are drawn by `tools/lite-pictures.js`; draw them again after changing the villa.
 
 **Put it online:** upload everything in this folder to the web host. `js/offline` is only for opening by double-click and can be left out.
 

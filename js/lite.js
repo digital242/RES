@@ -1,23 +1,29 @@
-// The 3D tour for browsers without WebGL. The same villa, drawn beforehand: the house turns through 24 views,
+// The 3D tour for browsers without WebGL. The same villa, drawn beforehand: the house turns through 72 views,
 // and every room is a 360 degree picture cube, drawn here point by point, which needs no graphics card. Pictures: tools/lite-pictures.js
 import { ROOMS } from './plan.js';
 import { SPOTS } from './spots.js';
+import { askFull } from './graphics.js';
 import { OFFLINE, script } from './offline-files.js';
-const DIR = 'assets/lite/', TURNS = 24, FACE = 768, STRIP = FACE * 6; // cube pictures side by side: front, right, back, left, up, down
+const DIR = 'assets/lite/', TURNS = 72, FACE = 768, STRIP = FACE * 6; // cube pictures side by side: front, right, back, left, up, down
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export function startLite(root, noWebGL) {
+export function startLite(root, kind) {
   const $ = (s) => root.querySelector(s), chips = $('#x-chips'), stage = document.createElement('div');
   root.dataset.lite = ''; stage.className = 'x-lite'; stage.tabIndex = 0; stage.setAttribute('role', 'group'); stage.setAttribute('aria-label', '3D view of the villa. Drag, or use the arrow keys, to turn it.');
-  stage.innerHTML = '<img class="l-back" alt=""><div class="l-flat"><img alt="The villa"></div><canvas class="l-room" hidden></canvas>';
+  stage.innerHTML = '<img class="l-back" alt=""><div class="l-flat"><canvas width="1600" height="1000"></canvas></div><canvas class="l-room" hidden></canvas>';
   $('.x-canvas').after(stage);
-  const behind = stage.children[0], flat = stage.children[1], pic = flat.firstElementChild, view = stage.children[2], pen = view.getContext('2d');
-  if (noWebGL) {
+  const behind = stage.children[0], flat = stage.children[1], view = stage.children[2], pen = view.getContext('2d');
+  if (kind) {
     const help = document.createElement('details'); help.className = 'l-help';
-    help.innerHTML = '<summary>Get the full 3D walk</summary><ol><li>In Chrome, open the menu, then Settings, then System.</li><li>Turn on “Use graphics acceleration when available”.</li><li>Press Relaunch and open this page again.</li></ol>'; root.append(help);
+    help.innerHTML = '<summary>Get the full 3D walk</summary><p>The browser is not using your graphics card, so this is the light version.</p><ol><li>In Chrome, open the menu, then Settings, then System.</li><li>Turn on “Use graphics acceleration when available”.</li><li>Press Relaunch and open this page again.</li></ol>';
+    if (kind === 'software') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open it anyway (slow)'; b.onclick = askFull; help.append(b); }
+    root.append(help);
   }
-  const src = (n) => `${DIR}${n}.webp`, turns = Array.from({ length: TURNS }, (_, i) => { const m = new Image(); m.src = src(`house-${i}`); return m; });
-  let mode, floor = 1, room, turn = 0, yaw = 0, pitch = 0, drag = null, W = 1, Hh = 1, cube = null, queued = false, rest = 0;
+  const src = (n) => `${DIR}${n}.webp`, turns = [], pic = flat.firstElementChild.getContext('2d');
+  // the views come in coarse steps first, then the ones between
+  for (const step of [12, 4, 2, 1]) for (let i = 0; i < TURNS; i += step) if (!turns[i]) { const m = turns[i] = new Image(); m.decoding = 'async'; m.onload = () => { m.ready = true; if (mode === 'house') draw(); }; m.src = src(`house-${i}`); }
+  let mode, floor = 1, room, turn = 0, yaw = 0, pitch = 0, goal = { turn: 0, yaw: 0, pitch: 0 }, gliding = false, light = .5, shown = null, above = null, drag = null, W = 1, Hh = 1, cube = null, rest = 0;
 
   const chip = (name, go) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = go; return b; };
   function setMode(m, buttons) {
@@ -28,14 +34,14 @@ export function startLite(root, noWebGL) {
   }
   function toHouse() { setMode('house', [chip('Second floor', () => toFloor(2)), chip('First floor', () => toFloor(1))]); }
   function toFloor(f) {
-    floor = f; pic.src = behind.src = src(`floor-${f}`); const rooms = ROOMS.filter((r) => r.f === f);
+    floor = f; const m = new Image(); above = m; m.onload = () => { if (mode === 'floor' && above === m) draw(); }; m.src = behind.src = src(`floor-${f}`); const rooms = ROOMS.filter((r) => r.f === f);
     setMode('floor', rooms.map((r) => chip(r.name, () => enter(r))));
     for (const r of rooms) { const b = document.createElement('button'), s = document.createElement('span'), [x, y] = SPOTS[r.id]; b.type = 'button'; b.className = 'x-room'; b.style.cssText = `position:absolute;border:0;left:${x}%;top:${y}%`; s.textContent = r.name; b.append(s); b.onclick = () => enter(r); flat.append(b); }
   }
   async function enter(r) {
     room = r; floor = r.f; const strip = new Image(); strip.src = OFFLINE ? await script(`${r.id}.webp`) : src(r.id); await strip.decode(); if (room !== r) return;
     const sheet = document.createElement('canvas'); sheet.width = STRIP; sheet.height = FACE; const k = sheet.getContext('2d', { willReadFrequently: true }); k.drawImage(strip, 0, 0); cube = new Uint32Array(k.getImageData(0, 0, STRIP, FACE).data.buffer);
-    yaw = 0; pitch = -6; const [a, b, c, d] = r.rect;
+    yaw = goal.yaw = 0; pitch = goal.pitch = -6; const [a, b, c, d] = r.rect;
     $('#x-room-name').textContent = r.name; $('#x-room-size').textContent = `about ${(c - a).toFixed(1)} × ${(d - b).toFixed(1)} m`; $('#x-room-note').textContent = r.note;
     setMode('walk', ROOMS.filter((q) => q.f === r.f && q !== r).map((q) => chip(q.name, () => enter(q))));
   }
@@ -44,11 +50,16 @@ export function startLite(root, noWebGL) {
 
   function draw() {
     if (mode === 'walk') { // quick and light while turning, sharp once it rests
-      if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; if (mode === 'walk') paint(Math.min(.6, 700 / Math.max(W, Hh)), false); }); }
-      clearTimeout(rest); rest = setTimeout(() => mode === 'walk' && paint(Math.min(1.5, devicePixelRatio, 1500 / Math.max(W, Hh)), true), 140); return;
+      const t = performance.now(); paint(light, false); const ms = performance.now() - t; light = clamp(light * clamp(Math.sqrt(9 / Math.max(ms, 1)), .8, 1.15), .35, Math.min(1, 1400 / Math.max(W, Hh)));
+      clearTimeout(rest); rest = setTimeout(() => mode === 'walk' && paint(Math.min(1.5, devicePixelRatio, 1500 / Math.max(W, Hh)), true), 120); return;
     }
-    if (mode === 'house') { const m = turns[((Math.round(turn) % TURNS) + TURNS) % TURNS]; if (pic.src !== m.src) pic.src = m.src; if (behind.src !== turns[0].src) behind.src = turns[0].src; }
-    const w = W < Hh ? W * 1.55 : Math.max(W, Hh * 1.6); flat.style.width = `${w}px`; flat.style.height = `${w / 1.6}px`;
+    let m = above;
+    if (mode === 'house') { // the nearest view that has arrived
+      const n = Math.round(turn); m = null; for (let d = 0; d <= TURNS / 2 && !m; d++) for (const s of [d, -d]) { const q = turns[((n + s) % TURNS + TURNS) % TURNS]; if (q.ready) { m = q; break; } }
+      if (behind.src !== turns[0].src) behind.src = turns[0].src;
+    }
+    if (m?.complete && m.naturalWidth && shown !== m) { shown = m; pic.drawImage(m, 0, 0, 1600, 1000); }
+    const w = W < Hh ? W * 1.55 : Math.max(W, Hh * 1.6), css = `${w}px`; if (flat.style.width !== css) { flat.style.width = css; flat.style.height = `${w / 1.6}px`; }
   }
   // For every point on screen, find the direction it looks in and read the cube picture there.
   function paint(scale, smooth) {
@@ -69,7 +80,17 @@ export function startLite(root, noWebGL) {
     }
     view.width = w; view.height = h; pen.putImageData(img, 0, 0);
   }
-  const move = (dx, dy) => { if (mode === 'walk') { yaw += dx * .24; pitch = clamp(pitch + dy * .2, -80, 80); } else if (mode === 'house') turn -= dx * .02; draw(); };
+  // Movements glide to where the hand has pulled them.
+  function glide() {
+    if (gliding) return; gliding = true; let last = performance.now();
+    requestAnimationFrame(function go(now) {
+      const k = calm ? 1 : 1 - Math.exp(-Math.min(50, Math.max(8, now - last)) / 70); last = now;
+      turn += (goal.turn - turn) * k; yaw += (goal.yaw - yaw) * k; pitch += (goal.pitch - pitch) * k;
+      const left = mode === 'walk' ? Math.abs(goal.yaw - yaw) + Math.abs(goal.pitch - pitch) > .04 : mode === 'house' && Math.abs(goal.turn - turn) > .04;
+      draw(); if (left) requestAnimationFrame(go); else gliding = false;
+    });
+  }
+  const move = (dx, dy) => { if (mode === 'walk') { goal.yaw += dx * .24; goal.pitch = clamp(goal.pitch + dy * .2, -80, 80); } else if (mode === 'house') goal.turn -= dx * .07; glide(); };
   stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = e; stage.setPointerCapture(e.pointerId); });
   stage.addEventListener('pointermove', (e) => { if (!drag) return; move(e.clientX - drag.clientX, e.clientY - drag.clientY); drag = e; });
   for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, () => { drag = null; });
