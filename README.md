@@ -2,9 +2,11 @@
 
 One-page site with a 3D villa tour. Plain HTML, CSS and JavaScript, no build step.
 
-Run it from any web server (opening the file directly will not work, because the page uses JavaScript modules):
+**Look at it on your computer:** unzip the folder first, then double-click `index.html`. It opens in Google Chrome or another up-to-date browser and needs no internet. Keep all the files together.
 
-    python3 -m http.server 8000
+**Put it online:** upload everything in this folder to the web host. `js/offline` is only for opening by double-click and can be left out.
+
+In the repository, `js/offline` is not stored: `node tools/offline.js <copy of the site>` makes it for the zip. To work on the site, run `python3 -m http.server 8000` and open `localhost:8000`.
 
 | File | What it holds |
 | --- | --- |

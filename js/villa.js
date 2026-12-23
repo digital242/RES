@@ -9,6 +9,13 @@ import { F1 } from './plan.js';
 import { COLLIDERS } from './colliders.js';
 
 const DIR = new URL('../assets/villa/', import.meta.url).href;
+// Opened by double-click, a browser may not read files next to the page. The zip then carries each one as a script (tools/offline.js).
+const OFFLINE = location.protocol === 'file:';
+const script = (name) => new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = `js/offline/${name}.js`;
+  s.onload = () => { const d = window.OBE_FILES[name]; delete window.OBE_FILES[name]; s.remove(); ok(d); }; s.onerror = () => no(new Error(`${name} is missing`)); document.head.append(s);
+});
+const source = (name) => (OFFLINE ? script(name) : Promise.resolve(DIR + name));
 const ATLAS = { site: 'low', f1: 'low', f2: 'high', roof: 'high' };
 export const DAY_MAX = 1.6, LAMP_MAX = 2.4; // brightest values stored in the light maps, see tools/light.py
 
@@ -63,7 +70,7 @@ function patch(m, kind, maps) {
 async function loadAll(small, onProgress) {
   let done = 0, total = 0; const tick = (p) => { total++; return p.then((v) => { onProgress(++done / total); return v; }); };
   const loader = new THREE.TextureLoader(), tex = {};
-  const get = (name, key, set) => tick(loader.loadAsync(`${DIR}${name}.webp`).then((t) => { set(t); tex[key || name] = t; }));
+  const get = (name, key, set) => tick(source(`${name}.webp`).then((u) => loader.loadAsync(u)).then((t) => { set(t); tex[key || name] = t; }));
   const tile = (name, metres, colour) => get(name, name, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; });
   const SIZE = { floor: 2, wood: 1.2, fabric: .3, rug: .6, stone: 2.4, tiles: 1.8, brick: 1.2, grass: 3, plaster: 1.5, render: 1.5 }, jobs = [];
   for (const n of ['floor', 'wood', 'fabric', 'rug', 'stone', 'tiles', 'brick', 'grass']) jobs.push(tile(n, SIZE[n], true));
@@ -75,7 +82,7 @@ async function loadAll(small, onProgress) {
     jobs.push(get(`${a}_lamp${a === 'lawn' ? '' : size}`, `${a}_lamp`, (t) => { t.format = THREE.RedFormat; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; }));
   }
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let model;
-  jobs.push(tick(gltf.loadAsync(`${DIR}villa.glb`).then((g) => { model = g.scene; })));
+  jobs.push(tick((OFFLINE ? script('villa.glb').then((d) => gltf.parseAsync(Uint8Array.from(atob(d), (x) => x.charCodeAt(0)).buffer, '')) : gltf.loadAsync(`${DIR}villa.glb`)).then((g) => { model = g.scene; })));
   await Promise.all(jobs); return { tex, model };
 }
 function makeMaterials(X) {
