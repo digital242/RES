@@ -48,7 +48,9 @@ new IntersectionObserver(async ([e], o) => {
     const { startExplorer } = await import('./explorer.js');
     window.tour = await startExplorer(explore, () => note.classList.add('done'), (k) => { note.querySelector('p').textContent = `Building the villa… ${Math.round(k * 100)}%`; });
   } catch (err) {
-    console.error(err); note.querySelector('p').textContent = 'The 3D tour needs WebGL, which this browser does not offer.';
-    explore.querySelectorAll('.x-top, .x-time').forEach((n) => { n.hidden = true; n.style.display = 'none'; });
+    // No WebGL (or the model failed): show the 3D pictures, which every browser can turn
+    console.warn(err);
+    const { startLite } = await import('./lite.js');
+    window.tour = startLite(explore, err.noWebGL); note.classList.add('done');
   }
 }, { rootMargin: '120% 0px' }).observe(explore);

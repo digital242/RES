@@ -58,9 +58,18 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   color = pow(AgXToneMapping(color), vec3(1.0 / 2.2)); color = mix(color, color * color * (3. - 2. * color), .55); color = pow(color, vec3(2.2));
   return clamp(mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, 1.22), 0., 1.); }`);
 
+// Ask for the best 3D context first, then for plainer ones that weaker or blocked graphics cards may still give.
+function openGL(canvas) {
+  const base = { alpha: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false };
+  for (const extra of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false, powerPreference: 'low-power' }]) {
+    const gl = canvas.getContext('webgl2', { ...base, ...extra }); if (gl) return gl;
+  }
+  throw Object.assign(new Error('This browser gives no WebGL 2'), { noWebGL: true });
+}
+
 export async function startExplorer(root, onReady, onProgress) {
   const stage = root.querySelector('.x-canvas'), ui = root;
-  const renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas: stage, context: openGL(stage) });
   const small = Math.min(innerWidth, innerHeight) < 620;
   let ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
   renderer.toneMapping = THREE.CustomToneMapping;
@@ -373,5 +382,5 @@ export async function startExplorer(root, onReady, onProgress) {
   setMode('house'); paint(); applyTime(); reflect(true); view.now = view.outside; orbitPose(); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
   await renderer.compileAsync(scene, camera).catch(() => {});
   requestAnimationFrame(frame); onReady?.();
-  return { enter: (id) => enter(ROOMS.find((r) => r.id === id)), toFloor, toHouse, walk, renderer, setHour(h) { hour = h; $('#x-time').value = h; applyTime(); }, setStyle(i) { style = i; paint(); }, get busy() { return busy; }, get mode() { return mode; } };
+  return { enter: (id) => enter(ROOMS.find((r) => r.id === id)), toFloor, toHouse, walk, renderer, scene, camera, setHour(h) { hour = h; $('#x-time').value = h; applyTime(); }, setStyle(i) { style = i; paint(); }, get busy() { return busy; }, get mode() { return mode; } };
 }

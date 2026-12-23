@@ -7,14 +7,9 @@ import { createSurroundings } from './surroundings.js';
 import { art } from './textures.js';
 import { F1 } from './plan.js';
 import { COLLIDERS } from './colliders.js';
+import { OFFLINE, script } from './offline-files.js';
 
 const DIR = new URL('../assets/villa/', import.meta.url).href;
-// Opened by double-click, a browser may not read files next to the page. The zip then carries each one as a script (tools/offline.js).
-const OFFLINE = location.protocol === 'file:';
-const script = (name) => new Promise((ok, no) => {
-  const s = document.createElement('script'); s.src = `js/offline/${name}.js`;
-  s.onload = () => { const d = window.OBE_FILES[name]; delete window.OBE_FILES[name]; s.remove(); ok(d); }; s.onerror = () => no(new Error(`${name} is missing`)); document.head.append(s);
-});
 const source = (name) => (OFFLINE ? script(name) : Promise.resolve(DIR + name));
 const ATLAS = { site: 'low', f1: 'low', f2: 'high', roof: 'high' };
 export const DAY_MAX = 1.6, LAMP_MAX = 2.4; // brightest values stored in the light maps, see tools/light.py

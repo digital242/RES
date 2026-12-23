@@ -71,6 +71,18 @@ kbd { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; 
 .x-stick { display: none; position: absolute; z-index: 4; right: 1.1rem; bottom: 7.1rem; width: 6.6rem; height: 6.6rem; border-radius: 50%; background: rgb(34 38 43 / .55); border: 2px solid rgb(255 255 255 / .6); touch-action: none; place-items: center; } .x-stick i { width: 2.7rem; height: 2.7rem; border-radius: 50%; background: #fff; }
 .x-chips { display: none; }
 
+/* 3D without a graphics card: a house that turns, rooms as 360 degree views */
+.x-lite { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: pan-y; background: #87976a; } .x-lite:active { cursor: grabbing; } [data-mode=walk] .x-lite { touch-action: none; }
+.l-flat { position: absolute; left: 50%; top: 50%; translate: -50% -50%; } .l-flat img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.l-back { position: absolute; max-width: none; inset: -3rem; width: calc(100% + 6rem); height: calc(100% + 6rem); object-fit: cover; filter: blur(24px); pointer-events: none; }
+.l-room { position: absolute; inset: 0; width: 100%; height: 100%; }
+.x-lite [hidden] { display: none; }
+[data-lite] :is(.x-canvas, .x-time, .x-stick, .x-hint, .x-styles, .x-labels) { display: none !important; }
+[data-lite] .x-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; position: absolute; z-index: 4; left: 21rem; right: 21rem; bottom: 1.6rem; } [data-lite] .x-chips button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 0; border-radius: 99px; background: rgb(34 38 43 / .92); color: #fff; font-weight: 500; font-size: .9rem; white-space: nowrap; } [data-lite] .x-chips button:hover { background: var(--lit); color: var(--ink); }
+.l-help { position: absolute; z-index: 5; right: clamp(1rem, 2.8vw, 2.5rem); top: 1.5rem; width: max-content; max-width: 19rem; background: rgb(34 38 43 / .95); border-radius: 1.4rem; font-size: .9rem; } .l-help summary { min-height: 2.75rem; display: flex; align-items: center; padding: .3rem 1.2rem; font-weight: 550; cursor: pointer; list-style: none; } .l-help summary::-webkit-details-marker { display: none; } .l-help ol { list-style: decimal; margin: 0; padding: 0 1.2rem 1rem 2.4rem; display: grid; gap: .4rem; color: #dfe3e7; }
+@media (min-width: 901px) { [data-lite][data-mode=floor] .x-chips { display: none; } }
+@media (max-width: 900px) { [data-lite] .x-chips { left: 0; right: 0; padding-inline: 1rem; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } [data-lite] .x-info { bottom: 5.4rem; } .l-help { top: 4.9rem; } }
+
 /* facade details, all from the one photograph */
 .features { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(2rem, 7vw, 7rem); padding-block: clamp(4rem, 9vw, 8rem); }
 .look { position: sticky; top: 6rem; height: min(76vh, 44rem); border-radius: var(--r); overflow: hidden; background: #86a6c4; } .look img { position: absolute; left: 0; top: 0; width: 100%; max-width: none; transform-origin: 0 0; transition: transform 1.1s cubic-bezier(.6, 0, .15, 1); }
