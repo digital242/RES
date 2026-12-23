@@ -16,11 +16,11 @@ const size = ([a, b, c, d]) => `about ${(c - a).toFixed(1)} × ${(d - b).toFixed
 
 /* ---------- time of day: [hour, sky top, horizon, sun colour, sun, skylight colour, skylight, lamps, exposure outside, inside] ---------- */
 const DAY = [
-  [6, '#4a6ba2', '#f6bd96', '#ffa468', 2.2, '#ffd9c4', .5, .7, .95, 2.3],
-  [8, '#4d92d6', '#d3e8f7', '#ffe0ba', 5, '#f4f6ff', .9, .35, .68, 1.75],
-  [12, '#3f8ad8', '#d3e7f7', '#fff3e0', 6, '#ffffff', 1, .3, .62, 1.6],
-  [16, '#4685c8', '#e4ebee', '#ffdcae', 5.2, '#fff8ee', .92, .35, .66, 1.75],
-  [18, '#46629c', '#f7b27c', '#ff9a58', 3.2, '#ffdcc2', .58, .7, .85, 2.2],
+  [6, '#4a6ba2', '#f6bd96', '#ffa468', 2.2, '#ffd9c4', .5, .7, .95, 2.7],
+  [8, '#4d92d6', '#d3e8f7', '#ffe0ba', 5, '#f4f6ff', .9, .35, .68, 2.35],
+  [12, '#3f8ad8', '#d3e7f7', '#fff3e0', 6, '#ffffff', 1, .3, .62, 2.15],
+  [16, '#4685c8', '#e4ebee', '#ffdcae', 5.2, '#fff8ee', .92, .35, .66, 2.35],
+  [18, '#46629c', '#f7b27c', '#ff9a58', 3.2, '#ffdcc2', .58, .7, .85, 2.5],
   [19, '#34508c', '#e6a894', '#ff8f68', 1.1, '#d9c4dc', .36, .95, 1.05, 2.1],
   [20, '#152450', '#4a5a90', '#9fb2e6', .3, '#7f92d2', .15, 1, 1.35, 1.7],
   [22, '#0a1433', '#223462', '#9fb2e6', .3, '#6379bd', .075, 1, 1.5, 1.6],
@@ -68,16 +68,16 @@ export async function startExplorer(root, onReady, onProgress) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .05, 400);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .06, 5000);
   camera.rotation.order = 'YXZ';
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 24), skyMaterial());
-  scene.add(sky); scene.fog = new THREE.Fog('#cfe3f2', 60, 150);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 24), skyMaterial());
+  scene.add(sky); scene.fog = new THREE.Fog('#cfe3f2', 90, 2300);
   const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), sky.material));
   const envGround = new THREE.Mesh(new THREE.CircleGeometry(19, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#8f8b7d' })); envGround.position.y = -.4; envScene.add(envGround);
   const pmrem = new THREE.PMREMGenerator(renderer);
 
   await new Promise((r) => setTimeout(r, 30)); // let the loading note paint
-  const villa = await createVilla(small, onProgress), { groups, materials } = villa;
+  const villa = await createVilla(small, sky.material.uniforms, onProgress), { groups, materials } = villa;
   for (const g of Object.values(groups)) scene.add(g);
 
   const sun = new THREE.DirectionalLight('#fff', 3);
@@ -118,9 +118,10 @@ export async function startExplorer(root, onReady, onProgress) {
     const u = sky.material.uniforms; u.top.value.copy(s.top); u.horizon.value.copy(s.horizon); u.sunColor.value.copy(s.sunColor); u.sunDir.value.copy(dir); u.night.value = night;
     scene.fog.color.copy(s.horizon);
     const day = 1 - night, cut = mode === 'floor'; view.lamp = s.lamp;
-    light.uDay.value.copy(s.skyColor).multiplyScalar(s.sky * (cut ? 1.7 : 1)); light.uLamp.value.set('#ffd2a0').multiplyScalar(s.lamp * (cut ? 1.5 : 1));
+    light.uDay.value.copy(s.skyColor).multiplyScalar(s.sky * (cut ? 1.9 : inside ? 1.9 : 1));
+    light.uLamp.value.set('#ffe6cc').lerp(new THREE.Color('#ffd3a4'), night).multiplyScalar(s.lamp * (cut ? 1.5 : 1)); // indoors the white balance follows the daylight
     hemi.color.copy(s.skyColor); hemi.intensity = s.sky * 2.6; hemi.groundColor.set('#77705c');
-    envGround.material.color.set('#6d6f55').multiplyScalar(.04 + .7 * day);
+    villa.land.setTime(s.lamp, night); envGround.material.color.set('#6d6f55').multiplyScalar(.04 + .7 * day);
     materials.lamp.emissiveIntensity = .6 + s.lamp * 3.4; materials.shade.emissiveIntensity = .1 + s.lamp * .75;
     view.outside = s.out; view.inside = s.inside; view.night = night; reflect(); renderer.shadowMap.needsUpdate = true; dirty = true;
     const h = Math.floor(hour), m = Math.round((hour - h) * 60 / 15) * 15 % 60, part = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : hour < 19.5 ? 'Evening' : 'Night';
@@ -140,7 +141,7 @@ export async function startExplorer(root, onReady, onProgress) {
       light.uProbe.value.w = 0; sky.material.uniforms.gain.value = 1;
       if (!r) { capture(envScene, .1, 50, new THREE.Vector3()); return; }
       const [a, b, c, d] = r.rect, y = r.f === 2 ? F2 : F1, at = new THREE.Vector3((a + c) / 2, y + 1.5, (b + d) / 2), hide = [marker, ...Object.values(patches), ...Object.values(bands)].filter((o) => o.visible);
-      hide.forEach((o) => { o.visible = false; }); capture(scene, .15, 300, at); hide.forEach((o) => { o.visible = true; });
+      hide.forEach((o) => { o.visible = false; }); capture(scene, .15, 5000, at); hide.forEach((o) => { o.visible = true; });
       light.uBox0.value.set(a, y, b); light.uBox1.value.set(c, y + CLEAR[r.f], d); light.uProbe.value.set(at.x, at.y, at.z, r.id === 'balcony' ? 0 : 1);
     };
     if (now) go(); else timer = setTimeout(go, 90);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/three/meshopt_decoder.module.js';
 import { createGarden } from './garden.js';
+import { createSurroundings } from './surroundings.js';
 import { art } from './textures.js';
 import { F1 } from './plan.js';
 import { COLLIDERS } from './colliders.js';
@@ -39,7 +40,7 @@ function patch(m, kind, maps) {
     let f = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', `${PARS}\n${ENV}\n${maps || kind === 'lawn' ? 'uniform sampler2D uLampMap;' : ''}${kind === 'lawn' ? 'uniform sampler2D uLawnDay, uLawnLamp;' : ''}`);
     const baked = kind === 'lawn' ? `vec3 wp = worldPos(); vec2 q = (wp.xz + vec2(13.5, 14.)) / 40.; vec2 e = smoothstep(vec2(0.), vec2(.06), q) * smoothstep(vec2(0.), vec2(.06), 1. - q);
         vec3 bDay = mix(vec3(.85, .92, 1.), texture2D(uLawnDay, q).rgb * ${DAY_MAX.toFixed(1)}, e.x * e.y); float bLamp = pow(texture2D(uLawnLamp, q).r, 2.2) * ${LAMP_MAX.toFixed(1)} * e.x * e.y;`
-      : `vec3 bDay = texture2D(lightMap, vLightMapUv).rgb * ${DAY_MAX.toFixed(1)}; float bLamp = pow(texture2D(uLampMap, vLightMapUv).r, 2.2) * ${LAMP_MAX.toFixed(1)};`;
+      : `vec3 bDay = texture2D(lightMap, vLightMapUv).rgb * ${DAY_MAX.toFixed(1)}; bDay = mix(vec3(dot(bDay, vec3(.3, .55, .15))), bDay, .6); float bLamp = pow(texture2D(uLampMap, vLightMapUv).r, 2.2) * ${LAMP_MAX.toFixed(1)};`;
     if (maps || kind === 'lawn') f = f.replace('#include <lights_fragment_maps>', `${baked}
       vec3 baked = bDay * uDay + bLamp * uLamp;
       ${kind === 'curtain' ? 'baked += uDay * .32;' : ''}
@@ -97,7 +98,7 @@ function makeMaterials(X) {
 }
 const PLAIN = new Set(['lamp', 'shade', 'mirror', 'glass']), CLOTH = new Set(['sofa', 'cloth', 'accent', 'rug']);
 
-export async function createVilla(small, onProgress = () => {}) {
+export async function createVilla(small, sky, onProgress = () => {}) {
   const { tex, model } = await loadAll(small, onProgress), M = makeMaterials(tex), groups = {}, used = {}, meshes = [];
   for (const k of ['mirror', 'glass', 'doorDark', 'doorSteel']) patch(M[k], k === 'glass' ? 'glass' : 'plain');
   for (const g of Object.keys(ATLAS)) groups[g] = new THREE.Group();
@@ -110,9 +111,9 @@ export async function createVilla(small, onProgress = () => {}) {
   }
   // lawn and leaves
   light.uLawnDay.value = tex.lawn_day; light.uLawnLamp.value = tex.lawn_lamp;
-  const lawn = new THREE.Mesh(new THREE.CircleGeometry(90, 64).rotateX(-Math.PI / 2), patch(new THREE.MeshStandardMaterial({ map: tex.grass, normalMap: tex.grass_n, normalScale: new THREE.Vector2(.8, .8), roughness: .95, envMapIntensity: .25 }), 'lawn'));
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(28, 33.2).rotateX(-Math.PI / 2).translate(.5, 0, 3.5), patch(new THREE.MeshStandardMaterial({ map: tex.grass, normalMap: tex.grass_n, normalScale: new THREE.Vector2(.8, .8), roughness: .95, envMapIntensity: .25 }), 'lawn'));
   const uv = lawn.geometry.attributes.uv, ps = lawn.geometry.attributes.position; lawn.position.set(6.5, 0, 6); for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getZ(i));
-  lawn.receiveShadow = true; groups.site.add(lawn, createGarden());
+  lawn.receiveShadow = true; const land = createSurroundings(small, sky, tex.grass); groups.site.add(lawn, createGarden(), land.group);
   // front door leaves, which open when you come close
   const leaves = [[5.62, 1], [7.58, -1]].map(([x, s]) => {
     const hinge = new THREE.Group(), w = .975; hinge.position.set(x, F1, 10.84);
@@ -124,5 +125,5 @@ export async function createVilla(small, onProgress = () => {}) {
   });
   const setStyle = (i, k = 1) => { for (const [n, c] of Object.entries(STYLES[i])) if (n !== 'name') M[n].color.lerp(new THREE.Color(c), k); };
   setStyle(0);
-  return { groups, materials: M, colliders: COLLIDERS, leaves, setStyle };
+  return { groups, land, materials: M, colliders: COLLIDERS, leaves, setStyle };
 }

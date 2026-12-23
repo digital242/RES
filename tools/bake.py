@@ -1,5 +1,5 @@
 # Unwraps the house and path-traces its light into textures with Blender's Cycles.
-# Usage: python bake.py <work folder> cull | unwrap <atlas> | export | view <name> | bake <atlas> <sky|sun|lamp> <size> <samples>
+# Usage: python bake.py <work folder> cull | unwrap <atlas> | export | view <name> | bake <atlas> <sky|sun|lamp> <size> <samples> [<group-surface>]
 import bpy, sys, json, math, os
 import numpy as np
 from mathutils import Vector
@@ -120,6 +120,9 @@ elif CMD == 'bake':  # low | high | lawn; writes raw light as .npy
     import time; a, kind, N, spp = sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6]); H = load(); scene(H); sc = bpy.context.scene; hide = {'glass', 'lamp', 'mirror'}
     if a == 'lawn':
         t = mesh('lawn', [dict(g='site', mat='lawn', p=np.array([[-13.5, 0, -14], [-13.5, 0, 26], [26.5, 0, 26], [-13.5, 0, -14], [26.5, 0, 26], [26.5, 0, -14]], 'f4'), n=np.tile([0., 1, 0], (6, 1)), u=None)]); uv = np.array([[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]], 'f4'); rest = [d for d in H if d['mat'] not in hide]
+    elif len(sys.argv) > 7:  # recalculate one surface only, such as roof-ceil, and keep the rest of the atlas
+        P = atlas_parts(H, a); own = [f"{d['g']}-{d['mat']}" == sys.argv[7] for d in P]; uv = np.load(f'{W}/uv_{a}.npy')[np.repeat(own, [len(d['p']) for d in P])]; t = mesh(a, [d for d, k in zip(P, own) if k])
+        rest = [d for d in H if d['mat'] not in hide and f"{d['g']}-{d['mat']}" != sys.argv[7]]
     else: t = mesh(a, atlas_parts(H, a)); uv = np.load(f'{W}/uv_{a}.npy'); rest = [d for d in H if d['mat'] not in hide and (ATLAS[d['g']] != a or d['mat'] in SKIP)]
     mesh('rest', rest, weld=False); t.data.uv_layers.new(name='lm').data.foreach_set('uv', uv.ravel())
     if kind == 'sky': world(1)
@@ -130,7 +133,13 @@ elif CMD == 'bake':  # low | high | lawn; writes raw light as .npy
     for o in bpy.context.selected_objects: o.select_set(False)
     t.select_set(True); bpy.context.view_layer.objects.active = t; sc.cycles.samples = spp; sc.cycles.use_adaptive_sampling = False; t0 = time.time()
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'INDIRECT'} if kind == 'sun' else {'DIRECT', 'INDIRECT'}, margin=max(3, N // 512), margin_type='EXTEND', use_clear=True)
-    px = np.empty(N * N * 4, 'f4'); im.pixels.foreach_get(px); np.save(f'{W}/raw_{a}_{kind}.npy', px.reshape(N, N, 4)[..., :3].astype('f2')); print(a, kind, 'baked in', round(time.time() - t0), 's, mean', px.reshape(-1, 4)[:, :3].mean(0))
+    px = np.empty(N * N * 4, 'f4'); im.pixels.foreach_get(px); new = px.reshape(N, N, 4)[..., :3].astype('f2')
+    if len(sys.argv) > 7:
+        from PIL import Image, ImageDraw
+        m = Image.new('1', (N, N)); g = ImageDraw.Draw(m)
+        for q in (uv.reshape(-1, 6) * N - .5).tolist(): g.polygon(q, fill=1)
+        old = np.load(f'{W}/raw_{a}_{kind}.npy'); new = np.where(np.array(m)[..., None], new, old)
+    np.save(f'{W}/raw_{a}_{kind}.npy', new); print(a, kind, 'baked in', round(time.time() - t0), 's, mean', px.reshape(-1, 4)[:, :3].mean(0))
 elif CMD == 'export':  # mesh.bin with both texture layouts, for pack.js
     H = load(); uv = {a: np.load(f'{W}/uv_{a}.npy') for a in ('low', 'high')}; at = dict(low=0, high=0); out, meta, o = [], [], 0
     for d in H:
