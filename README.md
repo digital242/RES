@@ -4,7 +4,7 @@ One-page site with a 3D villa tour. Plain HTML, CSS and JavaScript, no build ste
 
 **Look at it on your computer:** unzip the folder first, then double-click `index.html`. It opens in Google Chrome or another up-to-date browser and needs no internet. Keep all the files together.
 
-**If the browser does not use the graphics card** (graphics acceleration off, no WebGL, or a card that is too slow), the tour still opens in 3D in a simpler form: the house turns, and every room can be looked around in 360 degrees. Free walking, interior styles and time of day need WebGL. In Chrome: Settings, System, turn on "Use graphics acceleration when available", Relaunch. The pictures in `assets/lite` are drawn by `tools/lite-pictures.js`; draw them again after changing the villa.
+**The 3D walk** is drawn by a small engine of its own on the computer's ordinary processor. It needs no graphics card, no WebGL and no change to any browser setting. It lowers the sharpness a little while you move and sharpens the picture when you stop. It needs a browser from 2023 or later (Chrome, Edge, Firefox, Safari 16.4).
 
 **Put it online:** upload everything in this folder to the web host. `js/offline` is only for opening by double-click and can be left out.
 
@@ -15,16 +15,14 @@ In the repository, `js/offline` is not stored: `node tools/offline.js <copy of t
 | `index.html` | All page text and sections |
 | `css/style.css` | Styles |
 | `js/site.js` | Header, menu, facade close-ups, picture strip |
-| `js/explorer.js` | Tour: cameras, walking, time of day, interior styles |
-| `js/villa.js` | Loads the house model, its surfaces and baked light; `STYLES` colours |
+| `js/walk.js` | The walk: rooms menu, walking, time of day, interior styles (`STYLES`) |
+| `js/walk-worker.js` | Runs in the background workers: unpacks the villa, sets the light, draws |
+| `js/walk-engine.js` | The drawing engine, built from `tools/walk/engine.c` with `tools/walk/build.sh` |
+| `js/walk-data.js` | The villa: model, surface pictures, light maps and the land around it |
 | `js/plan.js`, `js/colliders.js` | Rooms, where you stand in each, and where you can walk |
-| `js/garden.js` | Lawn, plants and trees on the plot |
-| `js/surroundings.js` | River, wooded hills, village, roads, fields and bridge around the plot, modelled from a map of Apta. The plot's position is an assumption |
-| `assets/villa` | House model, surface pictures and light maps |
-| `vendor/three` | three.js 0.188 (MIT) |
 
 The logo is `assets/logo.svg`, traced from the OBE Studio business card and also inlined in `index.html`; the contact details are in the footer there.
 
-The house model is made by the scripts in `tools/` (kept in the repository, not in the website zip): `cloth.py`, `house.js`, `bake.py` (Blender), `light.py` (noise removal), `pack.js`, in that order. Each file starts with how to run it.
+The house model is made by the scripts in `tools/` (kept in the repository, not in the website zip): `cloth.py`, `house.js`, `bake.py` (Blender), `light.py` (noise removal), `pack.js`, in that order. Each file starts with how to run it. They fill `tools/source`, the full three.js version of the villa (needs a graphics card; serve that folder to see it). From there, `walk-export.js` and then `walk-pack.js` make `js/walk-data.js`. The river, hills and village are in `tools/source/js/surroundings.js`, modelled from a map of Apta; the plot's position is an assumption.
 
 Before going live: confirm you hold the rights to the pictures in `assets/img`.

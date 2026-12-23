@@ -1,4 +1,3 @@
-import { graphics, wantsFull } from './graphics.js';
 const $ = (s) => document.querySelector(s), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* header: clear over the hero, white below it, hidden while the 3D tour fills the screen */
@@ -15,8 +14,8 @@ function onScroll() {
 }
 addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
-// Without a graphics card, moving the headline while scrolling is what makes a page feel heavy
-(window.requestIdleCallback || setTimeout)(() => { if (graphics() !== 'card') { plain = true; text.style.transform = ''; } });
+// Moving the headline while scrolling is what makes a page feel heavy without a graphics card
+const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true }); if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext(); else plain = true;
 
 /* menu */
 const menu = $('#menu'), openBtn = $('#menu-open'), shut = () => menu.close();
@@ -43,18 +42,11 @@ const move = (d) => strip.scrollBy({ left: d * strip.firstElementChild.clientWid
 document.querySelectorAll('[data-move]').forEach((b) => { b.onclick = () => move(+b.dataset.move); });
 strip.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); move(d); } });
 
-/* load the 3D tour shortly before it is needed */
-const note = $('#x-load');
+/* the 3D walk: prepared once the page is calm, started shortly before it is on screen */
+const note = $('#x-load'), walking = () => import('./walk.js');
 new IntersectionObserver(async ([e], o) => {
   if (!e.isIntersecting) return; o.disconnect();
-  try {
-    if (graphics() !== 'card' && !wantsFull) throw { kind: graphics() };
-    const { startExplorer } = await import('./explorer.js');
-    window.tour = await startExplorer(explore, () => note.classList.add('done'), (k) => { note.querySelector('p').textContent = `Building the villa… ${Math.round(k * 100)}%`; });
-  } catch (err) {
-    // No WebGL (or the model failed): show the 3D pictures, which every browser can turn
-    if (!err.kind) console.warn(err);
-    const { startLite } = await import('./lite.js');
-    window.tour = startLite(explore, err.kind || (err.noWebGL ? 'none' : err.slow ? 'software' : '')); note.classList.add('done');
-  }
+  try { window.tour = await (await walking()).startWalk(explore, () => note.classList.add('done')); }
+  catch (err) { console.warn(err); note.querySelector('p').textContent = 'The 3D walk needs a newer browser. Please update this one and open the page again.'; }
 }, { rootMargin: '120% 0px' }).observe(explore);
+addEventListener('load', () => setTimeout(() => walking().then((m) => m.prepareWalk()).catch(() => {}), 500));

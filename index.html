@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>OBE Studio Villa: walk through it in 3D</title>
-<meta name="claude:search" content="A one-page real estate website for a two-storey modern villa. Visitors explore the house in 3D: choose a floor, lift the roof off, walk through each room, switch between three interior styles and change the time of day. Below that are facts, a photo gallery, specifications and questions. White, photographic, minimal property landing page.">
+<meta name="claude:search" content="A one-page real estate website for a two-storey modern villa. Visitors walk through the house in 3D from the living room, jump to any room or the garden, switch between three interior styles and change the time of day. Below that are facts, a photo gallery, specifications and questions. White, photographic, minimal property landing page.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="A six-bedroom modern villa you can walk through in your browser. Choose a floor, step into any room and see it by day or by night.">
 <meta name="theme-color" content="#2f5178">
@@ -11,7 +11,6 @@
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/img/villa.webp" as="image">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -59,20 +58,19 @@
     </div>
   </section>
 
-  <section class="explore" id="explore" data-mode="house" aria-label="Explore the villa in 3D">
-    <canvas class="x-canvas" tabindex="-1" aria-label="3D model of the villa. Use the buttons to choose a floor and a room."></canvas>
-    <div class="x-load" id="x-load"><img src="assets/img/villa.webp" alt="" loading="lazy"><p role="status">Building the villa…</p></div>
+  <section class="explore" id="explore" aria-label="Walk through the villa in 3D">
+    <canvas class="x-canvas" tabindex="-1" aria-label="The villa in 3D. Use the Rooms button to go to a room."></canvas>
+    <div class="x-load" id="x-load"><img src="assets/img/villa.webp" alt="" loading="lazy"><p role="status">Opening the villa…</p></div>
     <div class="x-veil" id="x-veil"></div>
-    <div class="x-labels" id="x-labels"></div>
+    <i class="x-mark" id="x-mark" hidden></i>
     <div class="x-top">
-      <button class="x-pill" id="x-back" type="button">Back</button>
-      <button class="x-pill x-prompt" id="x-prompt" type="button" disabled aria-live="polite">Choose your floor</button>
+      <details class="x-rooms" id="x-rooms"><summary class="x-pill">Rooms</summary><div></div></details>
+      <button class="x-pill x-prompt" id="x-prompt" type="button">Try a different interior</button>
       <div class="x-styles" id="x-styles" role="group" aria-label="Interior style"><span id="x-style-name"></span></div>
     </div>
     <div class="x-info" aria-live="polite"><h3 id="x-room-name"></h3><p id="x-room-size"></p><p id="x-room-note"></p></div>
     <p class="x-hint" id="x-hint"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, drag to look, click the floor to go there</span><span class="touch">Use the pad to walk, drag to look, tap the floor to go there</span></p>
     <div class="x-stick" id="x-stick" aria-hidden="true"><i></i></div>
-    <div class="x-chips" id="x-chips"></div>
     <label class="x-time"><span id="x-time-text">Morning · 9:00 AM</span>
       <span class="x-track"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"/></svg><input id="x-time" type="range" min="6" max="22" step="0.25" value="9" aria-label="Time of day"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 10A6 6 0 0 1 6 2.5 6 6 0 1 0 13.5 10Z"/></svg></span></label>
   </section>
@@ -127,7 +125,7 @@
   <section class="wrap split" id="questions">
     <div><h2>Frequently asked questions</h2><p class="muted">Something missing? Ask us directly.</p></div>
     <div class="faq">
-      <details open><summary>How do I walk through the villa?</summary><p>Open the 3D tour, choose a floor, then a room. On a computer, use W, A, S and D or click the floor. On a phone, use the pad in the corner. You can take the stairs, step onto the balcony and leave by the front door.</p></details>
+      <details open><summary>How do I walk through the villa?</summary><p>The 3D tour opens in the living room. Use the Rooms button to go straight to any other room, or walk there. On a computer, use W, A, S and D or click the floor. On a phone, use the pad in the corner. You can take the stairs, step onto the balcony and leave by the front door.</p></details>
       <details><summary>How closely does the 3D model follow the plan?</summary><p>Walls, doors, windows and stairs were modelled from the floor plan. Furniture sits where the plan shows it. Heights and finishes are based on the exterior picture and are illustrative.</p></details>
       <details><summary>Can I change the interior?</summary><p>Yes. Inside any room, choose between warm oak, pale ash and dark walnut. Floors, walls, joinery and fabrics change together.</p></details>
       <details><summary>Where is it, and what does it cost?</summary><p>Write to us and we will send the location, price and availability.</p></details>
